@@ -3,6 +3,12 @@
 import { useEffect, useRef, useState } from 'react';
 import decks from '@/booth/decks.json';
 import {
+  countdownSchedule,
+  loopBpms,
+  silentCountdownSchedule,
+  type LoopBpm,
+} from '@/booth/beat';
+import {
   startCamera,
   stopCamera,
   type CameraFailure,
@@ -10,29 +16,44 @@ import {
 } from '@/booth/camera';
 import { captureFrame } from '@/booth/capture';
 import { hapticTick } from '@/booth/haptics';
-import { isInAppBrowser, browserEscapeLabel } from '@/booth/inapp-browser';
-import { playShutter } from '@/booth/sound';
-import { useBoothStore } from '@/booth/store';
+import { isInAppBrowser } from '@/booth/inapp-browser';
+import { runCountdown } from '@/booth/shoot';
+import { playBeatLoop, playShutter } from '@/booth/sound';
+import { POSE_COUNT, useBoothStore } from '@/booth/store';
 import { Countdown } from './Countdown';
+import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
+import { PoseReview } from './PoseReview';
 
 const prompts = decks.besties;
+const FLASH_MS = 120;
+const SILENT = 'silent';
 
 export function Booth() {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
+  const countdown = useRef<AbortController | null>(null);
   const [cameraError, setCameraError] = useState<CameraFailure | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
   const [pose, setPose] = useState(0);
   const [count, setCount] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
   const [done, setDone] = useState(false);
-  const { frames, look, mirrored, setFrame, setLook, toggleMirror } =
-    useBoothStore();
+  const [bpm, setBpm] = useState<LoopBpm | null>(null);
+  const store = useBoothStore();
   const blocked =
     typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent);
+  const isLastPose = pose === POSE_COUNT - 1;
+  const currentFrame = store.frames[pose];
 
-  useEffect(() => () => stopCamera(stream.current), []);
+  useEffect(
+    () => () => {
+      countdown.current?.abort();
+      stopCamera(stream.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     if (cameraOn && video.current && stream.current)
@@ -50,46 +71,41 @@ export function Booth() {
   }
 
   async function takePose() {
-    if (!video.current || count !== null) return;
-    for (const next of [3, 2, 1]) {
-      setCount(next);
-      hapticTick();
-      await new Promise((resolve) => window.setTimeout(resolve, 1000));
-    }
-    setCount(null);
+    const element = video.current;
+    if (!element || count !== null) return;
+    const controller = new AbortController();
+    countdown.current = controller;
+    const stopBeat = bpm === null ? null : playBeatLoop(bpm);
+    const schedule =
+      bpm === null ? silentCountdownSchedule() : countdownSchedule(bpm);
+
+    const reachedShutter = await runCountdown(
+      schedule,
+      (next) => {
+        setCount(next);
+        if (next !== null) hapticTick();
+      },
+      controller.signal,
+    );
+    stopBeat?.();
+    if (!reachedShutter) return;
+
     setFlash(true);
     playShutter();
-    window.setTimeout(() => setFlash(false), 120);
-    const frame = await captureFrame(video.current, look, mirrored);
-    setFrame(pose, frame.blob);
-    if (pose === 3) setDone(true);
+    window.setTimeout(() => setFlash(false), FLASH_MS);
+    const frame = await captureFrame(element, store.look, store.mirrored);
+    if (currentFrame) store.retakeFrame(pose, frame.blob);
+    else store.setFrame(pose, frame.blob);
+    setReviewing(true);
+  }
+
+  function keepPose() {
+    setReviewing(false);
+    if (isLastPose) setDone(true);
     else setPose((current) => current + 1);
   }
 
-  if (blocked) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[var(--paper)] p-6 text-center">
-        <div>
-          <p className="font-mono text-xs tracking-[0.2em] text-[var(--curtain)]">
-            CAMERA CHECK
-          </p>
-          <h1 className="mt-4 font-serif text-4xl">
-            This little browser gets camera-shy.
-          </h1>
-          <p className="mt-4 text-[var(--muted)]">
-            {browserEscapeLabel(navigator.userAgent)} using the menu, then come
-            back here.
-          </p>
-          <button
-            className="mt-8 rounded-full bg-[var(--ink)] px-5 py-3 text-sm text-[var(--paper)]"
-            onClick={() => navigator.clipboard.writeText(window.location.href)}
-          >
-            Copy link
-          </button>
-        </div>
-      </main>
-    );
-  }
+  if (blocked) return <InAppBlocked />;
 
   if (done) {
     return (
@@ -111,67 +127,95 @@ export function Booth() {
     <main className="min-h-screen bg-[var(--ink)] px-4 py-5 text-[var(--paper)]">
       <header className="mx-auto flex max-w-md justify-between font-mono text-xs tracking-[0.12em]">
         <span>HALVES</span>
-        <span>{pose + 1} / 4</span>
+        <span>
+          {pose + 1} / {POSE_COUNT}
+        </span>
       </header>
       <section className="mx-auto mt-8 max-w-md">
         <PoseCard pose={prompts[pose]} position={pose} />
-        <div className="relative mt-7 aspect-square overflow-hidden rounded-sm bg-[#2d2924]">
-          {cameraOn ? (
-            <video
-              ref={video}
-              className={`h-full w-full object-cover ${mirrored ? '-scale-x-100' : ''}`}
-              playsInline
-              muted
-              autoPlay
-            />
-          ) : (
-            <div className="grid h-full place-items-center p-8 text-center text-sm text-[var(--muted)]">
-              Your camera stays on this device until you choose to send your
-              half.
-            </div>
+        <div className={reviewing ? 'hidden' : undefined}>
+          <div className="relative mt-7 aspect-square overflow-hidden rounded-sm bg-[#2d2924]">
+            {cameraOn ? (
+              <video
+                ref={video}
+                className={`h-full w-full object-cover ${store.mirrored ? '-scale-x-100' : ''}`}
+                playsInline
+                muted
+                autoPlay
+              />
+            ) : (
+              <div className="grid h-full place-items-center p-8 text-center text-sm text-[var(--muted)]">
+                Your camera stays on this device until you choose to send your
+                half.
+              </div>
+            )}
+            <Countdown count={count} />
+            {flash && <div className="absolute inset-0 bg-white" />}
+          </div>
+          {cameraError && (
+            <p className="mt-4 rounded bg-[var(--curtain)]/20 p-3 text-sm">
+              {cameraError === 'denied'
+                ? 'Camera access is off. In your browser settings, allow Camera, then try again.'
+                : 'We could not find a working camera. Try another browser or camera.'}
+            </p>
           )}
-          <Countdown count={count} />
-          {flash && <div className="absolute inset-0 bg-white" />}
-        </div>
-        {cameraError && (
-          <p className="mt-4 rounded bg-[var(--curtain)]/20 p-3 text-sm">
-            {cameraError === 'denied'
-              ? 'Camera access is off. In your browser settings, allow Camera, then try again.'
-              : 'We could not find a working camera. Try another browser or camera.'}
-          </p>
-        )}
-        <div className="mt-5 grid grid-cols-2 gap-3">
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <button
+              className="rounded-full border border-[var(--paper)] px-4 py-3 text-sm"
+              onClick={store.toggleMirror}
+            >
+              Mirror: {store.mirrored ? 'on' : 'off'}
+            </button>
+            <select
+              aria-label="Photo look"
+              value={store.look}
+              onChange={(event) =>
+                store.setLook(event.target.value as typeof store.look)
+              }
+              className="rounded-full bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink)]"
+            >
+              <option value="mono">Mono</option>
+              <option value="warm-film">Warm Film</option>
+              <option value="flash-y2k">Flash Y2K</option>
+              <option value="soft-pastel">Soft Pastel</option>
+            </select>
+            <select
+              aria-label="Countdown beat"
+              value={bpm ?? SILENT}
+              onChange={(event) =>
+                setBpm(
+                  event.target.value === SILENT
+                    ? null
+                    : (Number(event.target.value) as LoopBpm),
+                )
+              }
+              className="col-span-2 rounded-full bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink)]"
+            >
+              <option value={SILENT}>Beat: silent countdown</option>
+              {loopBpms.map((value) => (
+                <option key={value} value={value}>
+                  Beat: {value} BPM
+                </option>
+              ))}
+            </select>
+          </div>
           <button
-            className="rounded-full border border-[var(--paper)] px-4 py-3 text-sm"
-            onClick={toggleMirror}
+            className="mt-4 w-full rounded-full bg-[var(--curtain)] px-5 py-4 text-sm font-bold"
+            onClick={cameraOn ? takePose : enableCamera}
           >
-            Mirror: {mirrored ? 'on' : 'off'}
+            {cameraOn ? `Take pose ${pose + 1}` : 'Turn on camera'}
           </button>
-          <select
-            aria-label="Photo look"
-            value={look}
-            onChange={(event) => setLook(event.target.value as typeof look)}
-            className="rounded-full bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink)]"
-          >
-            <option value="mono">Mono</option>
-            <option value="warm-film">Warm Film</option>
-            <option value="flash-y2k">Flash Y2K</option>
-            <option value="soft-pastel">Soft Pastel</option>
-          </select>
         </div>
-        <button
-          className="mt-4 w-full rounded-full bg-[var(--curtain)] px-5 py-4 text-sm font-bold"
-          onClick={cameraOn ? takePose : enableCamera}
-        >
-          {cameraOn ? `Take pose ${pose + 1}` : 'Turn on camera'}
-        </button>
-        {frames[pose] && (
-          <button
-            className="mt-3 w-full text-sm underline"
-            onClick={() => setFrame(pose, new Blob())}
-          >
-            Retake this pose (once)
-          </button>
+        {reviewing && currentFrame && (
+          <div className="mt-7">
+            <PoseReview
+              frame={currentFrame}
+              canRetake={store.canRetake(pose)}
+              isLastPose={isLastPose}
+              onKeep={keepPose}
+              onRetake={() => setReviewing(false)}
+            />
+          </div>
         )}
       </section>
     </main>

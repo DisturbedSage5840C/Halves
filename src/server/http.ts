@@ -22,11 +22,26 @@ export function rateLimited(retryAfterMs: number): Response {
   });
 }
 
-/** Best-effort client address for rate limiting. Never stored. */
+const TRUSTED_ADDRESS_HEADERS = [
+  'x-vercel-forwarded-for',
+  'x-real-ip',
+] as const;
+
+/**
+ * Best-effort client address for rate limiting. Never stored.
+ *
+ * Prefers headers the hosting edge overwrites. Falls back to the right-most
+ * `x-forwarded-for` entry, which our own proxy appended; the left-most entry
+ * is whatever the client sent and must never be trusted.
+ */
 export function clientKey(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  const first = forwarded?.split(',')[0]?.trim();
-  return first && first.length > 0 ? first : 'unknown';
+  for (const name of TRUSTED_ADDRESS_HEADERS) {
+    const value = request.headers.get(name)?.trim();
+    if (value) return value;
+  }
+  const hops = request.headers.get('x-forwarded-for')?.split(',') ?? [];
+  const last = hops[hops.length - 1]?.trim();
+  return last ? last : 'unknown';
 }
 
 /** Route context for `[code]` segments. Next 16 passes params as a Promise. */

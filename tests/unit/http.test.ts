@@ -41,9 +41,24 @@ describe('rateLimited', () => {
 });
 
 describe('clientKey', () => {
-  test('uses the first forwarded address', () => {
+  test('prefers the edge-overwritten header over anything forwarded', () => {
     const request = jsonRequest('{}', {
-      'x-forwarded-for': '203.0.113.9, 10.0.0.1',
+      'x-vercel-forwarded-for': '198.51.100.7',
+      'x-forwarded-for': '1.2.3.4, 203.0.113.9',
+    });
+
+    expect(clientKey(request)).toBe('198.51.100.7');
+  });
+
+  test('uses x-real-ip when the platform header is absent', () => {
+    const request = jsonRequest('{}', { 'x-real-ip': '198.51.100.8' });
+
+    expect(clientKey(request)).toBe('198.51.100.8');
+  });
+
+  test('ignores client-supplied left-most forwarded entries', () => {
+    const request = jsonRequest('{}', {
+      'x-forwarded-for': '1.2.3.4, 203.0.113.9',
     });
 
     expect(clientKey(request)).toBe('203.0.113.9');

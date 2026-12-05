@@ -21,9 +21,13 @@ import { runCountdown } from '@/booth/shoot';
 import { playBeatLoop, playShutter } from '@/booth/sound';
 import { POSE_COUNT, useBoothStore } from '@/booth/store';
 import { Countdown } from './Countdown';
+import { DetailsForm } from './DetailsForm';
 import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
 import { PoseReview } from './PoseReview';
+import { StripResult } from './StripResult';
+
+type Stage = 'shoot' | 'details' | 'result';
 
 const prompts = decks.besties;
 const FLASH_MS = 120;
@@ -39,7 +43,7 @@ export function Booth() {
   const [count, setCount] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
   const [reviewing, setReviewing] = useState(false);
-  const [done, setDone] = useState(false);
+  const [stage, setStage] = useState<Stage>('shoot');
   const [bpm, setBpm] = useState<LoopBpm | null>(null);
   const store = useBoothStore();
   const blocked =
@@ -101,27 +105,21 @@ export function Booth() {
 
   function keepPose() {
     setReviewing(false);
-    if (isLastPose) setDone(true);
-    else setPose((current) => current + 1);
+    if (!isLastPose) {
+      setPose((current) => current + 1);
+      return;
+    }
+    stopCamera(stream.current);
+    stream.current = null;
+    setStage('details');
   }
 
   if (blocked) return <InAppBlocked />;
 
-  if (done) {
-    return (
-      <main className="grid min-h-screen place-items-center bg-[var(--paper)] p-6 text-center">
-        <div>
-          <p className="font-mono text-xs tracking-[0.2em] text-[var(--curtain)]">
-            FOUR OF FOUR
-          </p>
-          <h1 className="mt-4 font-serif text-5xl">That&apos;s your half.</h1>
-          <p className="mt-4 text-[var(--muted)]">
-            Your strip is ready to develop.
-          </p>
-        </div>
-      </main>
-    );
+  if (stage === 'details') {
+    return <DetailsForm onSubmit={() => setStage('result')} />;
   }
+  if (stage === 'result') return <StripResult />;
 
   return (
     <main className="min-h-screen bg-[var(--ink)] px-4 py-5 text-[var(--paper)]">

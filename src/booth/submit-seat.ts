@@ -21,6 +21,7 @@ export interface SubmitSeatInput extends RetryOptions {
   /** A seat saved by an earlier attempt; skips create and join. */
   resume?: SeatRef;
   details: Details;
+  deck: string;
   look: string;
   audio: string | null;
   frames: readonly (Blob | null)[];
@@ -48,7 +49,7 @@ async function claimSeat(input: SubmitSeatInput): Promise<SeatRef> {
     const created = await createSession(
       withoutUndefined({
         mode: 'duo' as const,
-        deck: 'besties',
+        deck: input.deck,
         look: input.look,
         audio: input.audio,
         songTitle: present(input.details.song),

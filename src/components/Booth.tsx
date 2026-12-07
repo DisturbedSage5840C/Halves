@@ -20,16 +20,19 @@ import { isInAppBrowser } from '@/booth/inapp-browser';
 import { runCountdown } from '@/booth/shoot';
 import { playBeatLoop, playShutter } from '@/booth/sound';
 import { POSE_COUNT, useBoothStore } from '@/booth/store';
+import { submitSeat, type SeatRef } from '@/booth/submit-seat';
 import { Countdown } from './Countdown';
 import { DetailsForm } from './DetailsForm';
 import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
 import { PoseReview } from './PoseReview';
-import { StripResult } from './StripResult';
+import { SendingScreen } from './SendingScreen';
+import { ShareScreen } from './ShareScreen';
 
-type Stage = 'shoot' | 'details' | 'result';
+type Stage = 'shoot' | 'details' | 'sending' | 'share';
+type DeckId = keyof typeof decks;
 
-const prompts = decks.besties;
+const DECK_IDS = Object.keys(decks) as DeckId[];
 const FLASH_MS = 120;
 const SILENT = 'silent';
 
@@ -45,7 +48,12 @@ export function Booth() {
   const [reviewing, setReviewing] = useState(false);
   const [stage, setStage] = useState<Stage>('shoot');
   const [bpm, setBpm] = useState<LoopBpm | null>(null);
+  const [deck, setDeck] = useState<DeckId>('besties');
+  const [stored, setStored] = useState(0);
+  const [sendFailure, setSendFailure] = useState<unknown>(null);
+  const [seat, setSeat] = useState<SeatRef | null>(null);
   const store = useBoothStore();
+  const prompts = decks[deck];
   const blocked =
     typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent);
   const isLastPose = pose === POSE_COUNT - 1;
@@ -114,12 +122,38 @@ export function Booth() {
     setStage('details');
   }
 
+  async function send() {
+    setStage('sending');
+    setSendFailure(null);
+    try {
+      const sent = await submitSeat({
+        role: 'host',
+        resume: seat ?? undefined,
+        details: store.details,
+        deck,
+        look: store.look,
+        audio: bpm === null ? null : String(bpm),
+        frames: store.frames,
+        onProgress: setStored,
+      });
+      setSeat(sent);
+      setStage('share');
+    } catch (error) {
+      setSendFailure(error);
+    }
+  }
+
   if (blocked) return <InAppBlocked />;
 
-  if (stage === 'details') {
-    return <DetailsForm onSubmit={() => setStage('result')} />;
+  if (stage === 'details') return <DetailsForm onSubmit={send} />;
+  if (stage === 'sending') {
+    return (
+      <SendingScreen stored={stored} failure={sendFailure} onRetry={send} />
+    );
   }
-  if (stage === 'result') return <StripResult />;
+  if (stage === 'share' && seat) {
+    return <ShareScreen code={seat.code} hostName={store.details.name} />;
+  }
 
   return (
     <main className="min-h-screen bg-[var(--ink)] px-4 py-5 text-[var(--paper)]">
@@ -176,6 +210,19 @@ export function Booth() {
               <option value="warm-film">Warm Film</option>
               <option value="flash-y2k">Flash Y2K</option>
               <option value="soft-pastel">Soft Pastel</option>
+            </select>
+            <select
+              aria-label="Pose deck"
+              value={deck}
+              disabled={pose > 0}
+              onChange={(event) => setDeck(event.target.value as DeckId)}
+              className="col-span-2 rounded-full bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink)]"
+            >
+              {DECK_IDS.map((id) => (
+                <option key={id} value={id}>
+                  Deck: {id}
+                </option>
+              ))}
             </select>
             <select
               aria-label="Countdown beat"

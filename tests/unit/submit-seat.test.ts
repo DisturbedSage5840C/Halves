@@ -13,12 +13,18 @@ import { submitSeat, type SubmitSeatInput } from '@/booth/submit-seat';
 import { uploadSeatFrames } from '@/booth/upload';
 
 const TOKEN = 't'.repeat(43);
-const frames = [new Blob(['a']), new Blob(['b']), new Blob(['c']), new Blob(['d'])];
+const frames = [
+  new Blob(['a']),
+  new Blob(['b']),
+  new Blob(['c']),
+  new Blob(['d']),
+];
 
 function baseInput(overrides: Partial<SubmitSeatInput> = {}): SubmitSeatInput {
   return {
     role: 'host',
     details: { name: 'Asha', city: 'Pune', song: 'Blue Hour' },
+    deck: 'couples',
     look: 'mono',
     audio: null,
     frames,
@@ -28,7 +34,10 @@ function baseInput(overrides: Partial<SubmitSeatInput> = {}): SubmitSeatInput {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(createSession).mockResolvedValue({ code: 'abcd1234', seatToken: TOKEN });
+  vi.mocked(createSession).mockResolvedValue({
+    code: 'abcd1234',
+    seatToken: TOKEN,
+  });
   vi.mocked(joinSession).mockResolvedValue({ seatIndex: 1, seatToken: TOKEN });
   vi.mocked(uploadSeatFrames).mockResolvedValue(undefined);
 });
@@ -41,6 +50,7 @@ describe('submitSeat', () => {
     expect(createSession).toHaveBeenCalledWith(
       expect.objectContaining({
         mode: 'duo',
+        deck: 'couples',
         displayName: 'Asha',
         city: 'Pune',
         songTitle: 'Blue Hour',
@@ -65,7 +75,9 @@ describe('submitSeat', () => {
   });
 
   test('guest joins the given code and keeps the assigned seat index', async () => {
-    const seat = await submitSeat(baseInput({ role: 'guest', code: 'zzzz9999' }));
+    const seat = await submitSeat(
+      baseInput({ role: 'guest', code: 'zzzz9999' }),
+    );
 
     expect(joinSession).toHaveBeenCalledWith('zzzz9999', {
       displayName: 'Asha',

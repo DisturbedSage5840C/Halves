@@ -4,12 +4,18 @@ import { errorMessage } from './session-client';
 
 const metaSchema = z.object({
   code: z.string(),
+  mode: z.string(),
   seats: z.number().int(),
+  deck: z.string(),
+  look: z.string(),
+  audio: z.string().nullable(),
   status: z.string(),
   kept: z.boolean(),
+  expiresAt: z.string(),
   joined: z.number().int(),
   completed: z.number().int(),
   songTitle: z.string().nullable(),
+  recipientName: z.string().nullable(),
   hostName: z.string().nullable(),
 });
 

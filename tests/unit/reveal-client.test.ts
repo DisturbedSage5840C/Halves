@@ -25,12 +25,18 @@ describe('fetchSessionMeta', () => {
   test('parses public session metadata', async () => {
     respond({
       code: CODE,
+      mode: 'duo',
       seats: 2,
+      deck: 'besties',
+      look: 'mono',
+      audio: '96',
       status: 'open',
       kept: false,
+      expiresAt: '2026-12-20T10:00:00Z',
       joined: 1,
       completed: 0,
       songTitle: null,
+      recipientName: 'Mira',
       hostName: 'Asha',
     });
 

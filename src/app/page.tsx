@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function Home() {
   return (
     <main className="flex min-h-screen flex-1 flex-col px-5 py-6 sm:px-8">
@@ -42,12 +44,12 @@ export default function Home() {
           </p>
         </div>
 
-        <a
+        <Link
           href="/b/new"
           className="min-h-12 rounded-full bg-[var(--ink)] px-7 py-3 text-sm font-bold text-[var(--paper)] shadow-[4px_4px_0_var(--curtain)] transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--curtain)]"
         >
           Make a strip
-        </a>
+        </Link>
       </section>
 
       <footer className="mx-auto flex w-full max-w-5xl justify-between border-t border-[color:color-mix(in_srgb,var(--ink)_20%,transparent)] pt-4 font-mono text-[0.65rem] tracking-[0.08em] text-[var(--muted)] uppercase">

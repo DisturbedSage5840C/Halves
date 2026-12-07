@@ -17,6 +17,7 @@ import {
 import { captureFrame } from '@/booth/capture';
 import { hapticTick } from '@/booth/haptics';
 import { isInAppBrowser } from '@/booth/inapp-browser';
+import type { LookId } from '@/booth/looks';
 import { runCountdown } from '@/booth/shoot';
 import { playBeatLoop, playShutter } from '@/booth/sound';
 import { POSE_COUNT, useBoothStore } from '@/booth/store';
@@ -28,6 +29,7 @@ import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
 import { PoseReview } from './PoseReview';
 import { SendingScreen } from './SendingScreen';
+import { GuestDone } from './GuestDone';
 import { ShareScreen } from './ShareScreen';
 
 type Stage = 'shoot' | 'details' | 'sending' | 'share';
@@ -37,7 +39,40 @@ const DECK_IDS = Object.keys(decks) as DeckId[];
 const FLASH_MS = 120;
 const SILENT = 'silent';
 
-export function Booth() {
+/** The host's choices, fixed for a guest so both halves match. */
+export interface GuestConfig {
+  code: string;
+  deck: string;
+  look: string;
+  audio: string | null;
+  hostName: string | null;
+}
+
+interface BoothProps {
+  guest?: GuestConfig;
+}
+
+function asDeckId(value: string): DeckId {
+  return (DECK_IDS as string[]).includes(value) ? (value as DeckId) : 'besties';
+}
+
+const LOOK_IDS: readonly LookId[] = [
+  'mono',
+  'warm-film',
+  'flash-y2k',
+  'soft-pastel',
+];
+
+function asLook(value: string): LookId {
+  return LOOK_IDS.find((candidate) => candidate === value) ?? 'mono';
+}
+
+function asBpm(value: string | null): LoopBpm | null {
+  const parsed = Number(value);
+  return loopBpms.find((candidate) => candidate === parsed) ?? null;
+}
+
+export function Booth({ guest }: BoothProps = {}) {
   const video = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const countdown = useRef<AbortController | null>(null);
@@ -48,14 +83,18 @@ export function Booth() {
   const [flash, setFlash] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [stage, setStage] = useState<Stage>('shoot');
-  const [bpm, setBpm] = useState<LoopBpm | null>(null);
-  const [deck, setDeck] = useState<DeckId>('besties');
+  const [bpm, setBpm] = useState<LoopBpm | null>(
+    guest ? asBpm(guest.audio) : null,
+  );
+  const [deck, setDeck] = useState<DeckId>(
+    guest ? asDeckId(guest.deck) : 'besties',
+  );
   const [stored, setStored] = useState(0);
   const [sendFailure, setSendFailure] = useState<unknown>(null);
   const [seat, setSeat] = useState<SeatRef | null>(null);
   const store = useBoothStore();
   const { discard: discardDraft } = useDraft({
-    draftKey: NEW_DRAFT_KEY,
+    draftKey: guest ? guest.code : NEW_DRAFT_KEY,
     onRestored: (draft) => {
       const next = draft.frames.findIndex((frame) => frame === null);
       if (next === -1) setStage('details');
@@ -67,6 +106,10 @@ export function Booth() {
     typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent);
   const isLastPose = pose === POSE_COUNT - 1;
   const currentFrame = store.frames[pose];
+
+  useEffect(() => {
+    if (guest) useBoothStore.getState().setLook(asLook(guest.look));
+  }, [guest]);
 
   useEffect(
     () => () => {
@@ -136,7 +179,8 @@ export function Booth() {
     setSendFailure(null);
     try {
       const sent = await submitSeat({
-        role: 'host',
+        role: guest ? 'guest' : 'host',
+        code: guest?.code,
         resume: seat ?? undefined,
         details: store.details,
         deck,
@@ -160,6 +204,9 @@ export function Booth() {
     return (
       <SendingScreen stored={stored} failure={sendFailure} onRetry={send} />
     );
+  }
+  if (stage === 'share' && seat && guest) {
+    return <GuestDone code={seat.code} hostName={guest.hostName} />;
   }
   if (stage === 'share' && seat) {
     return <ShareScreen code={seat.code} hostName={store.details.name} />;
@@ -211,6 +258,7 @@ export function Booth() {
             <select
               aria-label="Photo look"
               value={store.look}
+              disabled={guest !== undefined}
               onChange={(event) =>
                 store.setLook(event.target.value as typeof store.look)
               }
@@ -224,7 +272,7 @@ export function Booth() {
             <select
               aria-label="Pose deck"
               value={deck}
-              disabled={pose > 0}
+              disabled={guest !== undefined || pose > 0}
               onChange={(event) => setDeck(event.target.value as DeckId)}
               className="col-span-2 rounded-full bg-[var(--paper)] px-4 py-3 text-sm text-[var(--ink)]"
             >
@@ -237,6 +285,7 @@ export function Booth() {
             <select
               aria-label="Countdown beat"
               value={bpm ?? SILENT}
+              disabled={guest !== undefined}
               onChange={(event) =>
                 setBpm(
                   event.target.value === SILENT

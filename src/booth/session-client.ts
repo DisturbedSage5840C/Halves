@@ -24,7 +24,7 @@ export interface JoinRequest {
   city?: string;
 }
 
-async function errorMessage(response: Response): Promise<string> {
+export async function errorMessage(response: Response): Promise<string> {
   try {
     const body = (await response.json()) as { error?: unknown };
     if (typeof body.error === 'string') return body.error;

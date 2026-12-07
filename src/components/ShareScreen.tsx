@@ -58,7 +58,7 @@ export function ShareScreen({ code, hostName }: ShareScreenProps) {
             onChange={(event) => setRecipient(event.target.value)}
           />
         </label>
-        <p className="mt-5 break-words rounded bg-[var(--ink)]/5 p-3 text-sm">
+        <p className="mt-5 rounded bg-[var(--ink)]/5 p-3 text-sm break-words">
           {message}
         </p>
         <div className="mt-4 grid grid-cols-2 gap-3">

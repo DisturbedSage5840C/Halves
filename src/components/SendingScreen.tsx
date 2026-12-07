@@ -29,7 +29,9 @@ export function SendingScreen({
           SENDING YOUR HALF
         </p>
         <h1 className="mt-3 font-serif text-4xl" aria-live="polite">
-          {failed ? 'That did not go through.' : sendingLabel(stored, POSE_COUNT)}
+          {failed
+            ? 'That did not go through.'
+            : sendingLabel(stored, POSE_COUNT)}
         </h1>
         <progress
           className="mt-6 h-2 w-full"

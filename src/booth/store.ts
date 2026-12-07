@@ -23,7 +23,14 @@ interface BoothState {
   setDetail: (key: DetailKey, value: string) => void;
   setLook: (look: LookId) => void;
   toggleMirror: () => void;
+  restore: (draft: Draft) => void;
   reset: () => void;
+}
+
+/** Photos and details saved on this device before they are sent. */
+export interface Draft {
+  frames: readonly (Blob | null)[];
+  details: Details;
 }
 
 function replaceAt<T>(items: readonly T[], index: number, value: T): T[] {
@@ -52,6 +59,12 @@ export const useBoothStore = create<BoothState>((set, get) => ({
     })),
   setLook: (look) => set({ look }),
   toggleMirror: () => set((state) => ({ mirrored: !state.mirrored })),
+  restore: (draft) =>
+    set({
+      frames: [...draft.frames],
+      retaken: emptyRetakes(),
+      details: { ...draft.details },
+    }),
   reset: () =>
     set({
       frames: emptyFrames(),

@@ -21,6 +21,7 @@ import { runCountdown } from '@/booth/shoot';
 import { playBeatLoop, playShutter } from '@/booth/sound';
 import { POSE_COUNT, useBoothStore } from '@/booth/store';
 import { submitSeat, type SeatRef } from '@/booth/submit-seat';
+import { NEW_DRAFT_KEY, useDraft } from '@/booth/use-draft';
 import { Countdown } from './Countdown';
 import { DetailsForm } from './DetailsForm';
 import { InAppBlocked } from './InAppBlocked';
@@ -53,6 +54,14 @@ export function Booth() {
   const [sendFailure, setSendFailure] = useState<unknown>(null);
   const [seat, setSeat] = useState<SeatRef | null>(null);
   const store = useBoothStore();
+  const { discard: discardDraft } = useDraft({
+    draftKey: NEW_DRAFT_KEY,
+    onRestored: (draft) => {
+      const next = draft.frames.findIndex((frame) => frame === null);
+      if (next === -1) setStage('details');
+      else setPose(next);
+    },
+  });
   const prompts = decks[deck];
   const blocked =
     typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent);
@@ -137,6 +146,7 @@ export function Booth() {
         onProgress: setStored,
       });
       setSeat(sent);
+      await discardDraft();
       setStage('share');
     } catch (error) {
       setSendFailure(error);

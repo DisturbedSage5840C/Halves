@@ -56,6 +56,20 @@ describe('booth store', () => {
     expect(useBoothStore.getState().details.city).toHaveLength(40);
   });
 
+  it('restore replaces frames and details without marking retakes', () => {
+    const saved = [photo('a'), photo('b'), null, null];
+
+    useBoothStore.getState().restore({
+      frames: saved,
+      details: { name: 'Maya', city: 'Pune', song: '' },
+    });
+
+    const after = useBoothStore.getState();
+    expect(after.frames[1]).toBe(saved[1]);
+    expect(after.details.name).toBe('Maya');
+    expect(after.canRetake(0)).toBe(true);
+  });
+
   it('reset clears photos, retakes and details', () => {
     const state = useBoothStore.getState();
     state.setFrame(0, photo('a'));

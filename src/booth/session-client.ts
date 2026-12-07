@@ -79,10 +79,11 @@ export async function signFrame(
 export async function completeSeat(
   code: string,
   seatToken: string,
+  details: JoinRequest = {},
 ): Promise<void> {
   await postJson(
     `/api/sessions/${code}/complete`,
-    { seatToken },
+    { seatToken, ...details },
     z.object({ complete: z.literal(true) }).passthrough(),
   );
 }

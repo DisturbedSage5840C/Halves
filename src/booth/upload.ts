@@ -1,6 +1,6 @@
 import { RequestError } from './request-error';
 import { withRetry, type RetryOptions } from './retry';
-import { completeSeat, signFrame } from './session-client';
+import { completeSeat, signFrame, type JoinRequest } from './session-client';
 
 const CACHE_CONTROL_SECONDS = '3600';
 
@@ -8,6 +8,8 @@ export interface UploadSeatFramesInput extends RetryOptions {
   code: string;
   seatToken: string;
   frames: readonly (Blob | null)[];
+  /** Name and city, sent with completion so a pre-claimed seat gets them. */
+  details?: JoinRequest;
   /** Called with the number of poses stored so far (0 through frames.length). */
   onProgress?: (stored: number) => void;
 }
@@ -31,7 +33,7 @@ async function putFrame(uploadUrl: string, frame: Blob): Promise<void> {
 export async function uploadSeatFrames(
   input: UploadSeatFramesInput,
 ): Promise<void> {
-  const { code, seatToken, frames, onProgress, ...retry } = input;
+  const { code, seatToken, frames, details, onProgress, ...retry } = input;
   const ready = frames.filter((frame): frame is Blob => frame !== null);
   if (ready.length !== frames.length || ready.length === 0) {
     throw new RequestError('Every pose needs a photo first.', 400);
@@ -45,5 +47,5 @@ export async function uploadSeatFrames(
     }, retry);
     onProgress?.(poseIndex + 1);
   }
-  await withRetry(() => completeSeat(code, seatToken), retry);
+  await withRetry(() => completeSeat(code, seatToken, details), retry);
 }

@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 import {
   clearDraft,
   loadDraft,
+  moveDraft,
   saveDraft,
   type Draft,
 } from '@/booth/draft-storage';
@@ -70,6 +71,21 @@ describe('draft storage', () => {
 
   test('ignores a stored record with the wrong shape', async () => {
     await saveDraft('new', { frames: [], details } as unknown as Draft);
+
+    expect(await loadDraft('new')).toBeNull();
+  });
+
+  test('moveDraft re-keys a draft and removes the original', async () => {
+    await saveDraft('AbCd1234', draft());
+
+    await moveDraft('AbCd1234', 'new');
+
+    expect(await loadDraft('AbCd1234')).toBeNull();
+    expect((await loadDraft('new'))?.details).toEqual(details);
+  });
+
+  test('moveDraft does nothing when there is no draft', async () => {
+    await moveDraft('AbCd1234', 'new');
 
     expect(await loadDraft('new')).toBeNull();
   });

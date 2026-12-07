@@ -74,6 +74,16 @@ describe('submitSeat', () => {
     expect(request).not.toHaveProperty('songTitle');
   });
 
+  test('sends trimmed name and city with completion', async () => {
+    await submitSeat(
+      baseInput({ details: { name: ' Asha ', city: '', song: '' } }),
+    );
+
+    expect(uploadSeatFrames).toHaveBeenCalledWith(
+      expect.objectContaining({ details: { displayName: 'Asha' } }),
+    );
+  });
+
   test('guest joins the given code and keeps the assigned seat index', async () => {
     const seat = await submitSeat(
       baseInput({ role: 'guest', code: 'zzzz9999' }),

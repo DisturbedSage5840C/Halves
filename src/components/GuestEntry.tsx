@@ -6,9 +6,12 @@ import {
   decideGuestEntry,
   type GuestEntry as Entry,
 } from '@/booth/guest-entry';
+import { loadDraft, moveDraft } from '@/booth/draft-storage';
 import { RequestError } from '@/booth/request-error';
 import { fetchSessionMeta, type SessionMeta } from '@/booth/reveal-client';
-import { loadSeat } from '@/booth/seat-storage';
+import { loadSeat, saveSeat } from '@/booth/seat-storage';
+import { joinSession } from '@/booth/session-client';
+import type { SeatRef } from '@/booth/submit-seat';
 import { Booth, type GuestConfig } from './Booth';
 
 interface GuestEntryProps {
@@ -48,8 +51,13 @@ function DeadEnd({ message }: { message: string }) {
   );
 }
 
-function guestConfig(code: string, meta: SessionMeta): GuestConfig {
+function guestConfig(
+  code: string,
+  meta: SessionMeta,
+  seat?: SeatRef,
+): GuestConfig {
   return {
+    seat,
     code,
     deck: meta.deck,
     look: meta.look,
@@ -60,15 +68,42 @@ function guestConfig(code: string, meta: SessionMeta): GuestConfig {
 
 export function GuestEntry({ code }: GuestEntryProps) {
   const [state, setState] = useState<LoadState>({ kind: 'loading' });
-  const [started, setStarted] = useState(false);
+  const [seat, setSeat] = useState<SeatRef | null>(null);
+  const [claiming, setClaiming] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [takenWithDraft, setTakenWithDraft] = useState(false);
+
+  async function start() {
+    setClaiming(true);
+    setClaimError(null);
+    try {
+      const joined = await joinSession(code, {});
+      saveSeat(code, joined);
+      setSeat({ code, ...joined });
+    } catch (error) {
+      if (error instanceof RequestError && error.status === 409) {
+        setTakenWithDraft((await loadDraft(code)) !== null);
+        setClaimError('Both halves of this strip are already taken.');
+      } else {
+        setClaimError('We could not start. Check your connection.');
+      }
+    } finally {
+      setClaiming(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       try {
         const meta = await fetchSessionMeta(code);
+        const unfinished = (await loadDraft(code)) !== null;
         if (cancelled) return;
-        const entry = decideGuestEntry(meta, loadSeat(code), new Date());
+        const stored = loadSeat(code);
+        const decided = decideGuestEntry(meta, stored, new Date());
+        // A saved seat with an unfinished draft resumes instead of ending here.
+        const entry =
+          decided === 'returning' && unfinished ? 'welcome' : decided;
         setState({ kind: 'ready', entry, meta });
       } catch (error) {
         if (cancelled) return;
@@ -122,7 +157,9 @@ export function GuestEntry({ code }: GuestEntryProps) {
   }
   if (meta === null) return <DeadEnd message={DEAD_ENDS['not-found']} />;
 
-  if (started) return <Booth guest={guestConfig(code, meta)} />;
+  const stored = loadSeat(code);
+  const active = seat ?? (stored ? { code, ...stored } : null);
+  if (active) return <Booth guest={guestConfig(code, meta, active)} />;
 
   const host = meta.hostName ?? 'Someone';
   return (
@@ -136,12 +173,27 @@ export function GuestEntry({ code }: GuestEntryProps) {
       <p className="mt-4 text-sm">
         Take four photos. You will both see the full strip once yours is in.
       </p>
+      {claimError && (
+        <p role="alert" className="mt-4 text-sm">
+          {claimError}
+        </p>
+      )}
       <button
-        className="mt-8 min-h-11 rounded-full bg-[var(--curtain)] px-6 py-3 text-sm font-bold text-[var(--paper)]"
-        onClick={() => setStarted(true)}
+        className="mt-8 min-h-11 rounded-full bg-[var(--curtain)] px-6 py-3 text-sm font-bold text-[var(--paper)] disabled:opacity-50"
+        disabled={claiming}
+        onClick={() => void start()}
       >
         Start
       </button>
+      {takenWithDraft && (
+        <Link
+          href="/b/new"
+          onClick={() => void moveDraft(code, 'new')}
+          className="mt-4 block text-sm underline"
+        >
+          Start your own strip with these photos
+        </Link>
+      )}
     </Page>
   );
 }

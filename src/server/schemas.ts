@@ -47,7 +47,12 @@ export const signFrameSchema = z.object({
   poseIndex: z.number().int().min(0).max(3),
 });
 
-export const completeSchema = z.object({ seatToken: seatTokenSchema });
+export const completeSchema = z.object({
+  seatToken: seatTokenSchema,
+  // Guests claim a seat before typing their details, so they arrive here.
+  displayName: nameSchema.optional(),
+  city: nameSchema.optional(),
+});
 
 export const reportSchema = z.object({
   code: sessionCodeSchema.optional(),

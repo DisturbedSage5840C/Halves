@@ -46,6 +46,8 @@ export interface GuestConfig {
   look: string;
   audio: string | null;
   hostName: string | null;
+  /** The seat claimed on the Start tap; uploads resume from it. */
+  seat?: SeatRef;
 }
 
 interface BoothProps {
@@ -91,7 +93,7 @@ export function Booth({ guest }: BoothProps = {}) {
   );
   const [stored, setStored] = useState(0);
   const [sendFailure, setSendFailure] = useState<unknown>(null);
-  const [seat, setSeat] = useState<SeatRef | null>(null);
+  const [seat, setSeat] = useState<SeatRef | null>(guest?.seat ?? null);
   const store = useBoothStore();
   const { discard: discardDraft } = useDraft({
     draftKey: guest ? guest.code : NEW_DRAFT_KEY,

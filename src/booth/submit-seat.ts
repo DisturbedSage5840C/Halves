@@ -89,6 +89,10 @@ export async function submitSeat(input: SubmitSeatInput): Promise<SeatRef> {
     code: seat.code,
     seatToken: seat.seatToken,
     frames,
+    details: withoutUndefined({
+      displayName: present(input.details.name),
+      city: present(input.details.city),
+    }),
     onProgress,
     signal,
     attempts,

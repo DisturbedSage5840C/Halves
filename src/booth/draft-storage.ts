@@ -74,6 +74,14 @@ export async function loadDraft(code: string): Promise<Draft | null> {
   return isDraft(value) ? value : null;
 }
 
+/** Re-keys a draft, e.g. when a guest keeps their photos for a new strip. */
+export async function moveDraft(from: string, to: string): Promise<void> {
+  const draft = await loadDraft(from);
+  if (draft === null) return;
+  await saveDraft(to, draft);
+  await clearDraft(from);
+}
+
 export async function clearDraft(code: string): Promise<void> {
   await run('readwrite', (store) => store.delete(code));
 }

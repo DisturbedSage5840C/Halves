@@ -29,7 +29,13 @@ export async function POST(
       await recordSeatFrames(session.id, code, caller.seat_index);
       const { error } = await getSupabaseAdmin()
         .from('seats')
-        .update({ completed_at: new Date().toISOString() })
+        .update({
+          completed_at: new Date().toISOString(),
+          ...(body.data.displayName !== undefined && {
+            display_name: body.data.displayName,
+          }),
+          ...(body.data.city !== undefined && { city: body.data.city }),
+        })
         .eq('session_id', session.id)
         .eq('seat_index', caller.seat_index)
         .is('completed_at', null);

@@ -29,8 +29,8 @@ import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
 import { PoseReview } from './PoseReview';
 import { SendingScreen } from './SendingScreen';
-import { GuestDone } from './GuestDone';
 import { ShareScreen } from './ShareScreen';
+import { StripResult } from './StripResult';
 
 type Stage = 'shoot' | 'details' | 'sending' | 'share';
 type DeckId = keyof typeof decks;
@@ -208,7 +208,7 @@ export function Booth({ guest }: BoothProps = {}) {
     );
   }
   if (stage === 'share' && seat && guest) {
-    return <GuestDone code={seat.code} hostName={guest.hostName} />;
+    return <StripResult code={seat.code} seatToken={seat.seatToken} />;
   }
   if (stage === 'share' && seat) {
     return <ShareScreen code={seat.code} hostName={store.details.name} />;

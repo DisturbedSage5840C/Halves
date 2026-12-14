@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { useBoothStore } from '@/booth/store';
+import { loadRevealStrip } from '@/booth/reveal-strip';
 import {
   downloadBlob,
   renderStripBlob,
@@ -10,39 +10,41 @@ import {
 } from '@/strip/exports';
 import { layoutStrip } from '@/strip/layout';
 
-const DATE_FORMAT: Intl.DateTimeFormatOptions = {
-  day: '2-digit',
-  month: 'short',
-  year: 'numeric',
-};
+interface StripResultProps {
+  code: string;
+  seatToken: string;
+}
+
+interface BuiltStrip {
+  blob: Blob;
+  waiting: number;
+}
 
 type RenderState =
   | { status: 'working' }
-  | { status: 'ready'; blob: Blob }
+  | ({ status: 'ready' } & BuiltStrip)
   | { status: 'failed' };
 
-export function StripResult() {
-  const frames = useBoothStore((state) => state.frames);
-  const details = useBoothStore((state) => state.details);
+async function buildStrip(
+  code: string,
+  seatToken: string,
+): Promise<BuiltStrip> {
+  const { config, frames, waiting } = await loadRevealStrip(code, seatToken);
+  const fonts = resolveStripFonts(document.documentElement);
+  const blob = await renderStripBlob(layoutStrip(config), frames, fonts);
+  return { blob, waiting };
+}
+
+export function StripResult({ code, seatToken }: StripResultProps) {
   const image = useRef<HTMLImageElement>(null);
   const [render, setRender] = useState<RenderState>({ status: 'working' });
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    const kept = frames.filter((frame): frame is Blob => frame !== null);
-    const layout = layoutStrip({
-      seats: 1,
-      names: [details.name],
-      cities: [details.city],
-      songTitle: details.song,
-      dateLabel: new Date()
-        .toLocaleDateString('en-GB', DATE_FORMAT)
-        .toUpperCase(),
-    });
-    const fonts = resolveStripFonts(document.documentElement);
-    renderStripBlob(layout, [kept], fonts)
-      .then((blob) => {
-        if (!cancelled) setRender({ status: 'ready', blob });
+    buildStrip(code, seatToken)
+      .then((strip) => {
+        if (!cancelled) setRender({ status: 'ready', ...strip });
       })
       .catch(() => {
         if (!cancelled) setRender({ status: 'failed' });
@@ -50,7 +52,7 @@ export function StripResult() {
     return () => {
       cancelled = true;
     };
-  }, [frames, details]);
+  }, [code, seatToken, attempt]);
 
   useEffect(() => {
     const element = image.current;
@@ -60,20 +62,41 @@ export function StripResult() {
     return () => URL.revokeObjectURL(url);
   }, [render]);
 
+  function retry(): void {
+    setRender({ status: 'working' });
+    setAttempt((current) => current + 1);
+  }
+
+  const waiting = render.status === 'ready' ? render.waiting : 0;
+
   return (
     <main className="min-h-screen bg-[var(--paper)] px-5 py-8 text-center text-[var(--ink)]">
-      <h1 className="font-serif text-4xl">That&apos;s your half.</h1>
+      <h1 className="font-serif text-4xl">
+        {waiting > 0 ? <>That&apos;s your half.</> : 'Your strip.'}
+      </h1>
       {render.status === 'working' && (
         <p className="mt-8 text-sm text-[var(--muted)]">Developing…</p>
       )}
       {render.status === 'failed' && (
-        <p className="mt-8 text-sm" role="alert">
-          We could not build your strip in this browser. Try again in Safari or
-          Chrome.
-        </p>
+        <>
+          <p className="mt-8 text-sm" role="alert">
+            We could not load your strip. Check your connection and try again.
+          </p>
+          <button
+            className="mt-6 min-h-11 rounded-full border border-[var(--ink)] px-6 py-3 text-sm font-bold"
+            onClick={retry}
+          >
+            Try again
+          </button>
+        </>
       )}
       {render.status === 'ready' && (
         <>
+          {waiting > 0 && (
+            <p className="mt-3 text-sm text-[var(--muted)]">
+              The other half is not in yet. Their slot stays empty until it is.
+            </p>
+          )}
           {/* eslint-disable-next-line @next/next/no-img-element -- local blob preview */}
           <img
             ref={image}
@@ -82,9 +105,7 @@ export function StripResult() {
           />
           <button
             className="mt-6 w-full max-w-xs rounded-full bg-[var(--curtain)] px-5 py-4 text-sm font-bold text-[var(--paper)]"
-            onClick={() =>
-              downloadBlob(render.blob, stripFilename(details.name))
-            }
+            onClick={() => downloadBlob(render.blob, stripFilename(code))}
           >
             Download PNG
           </button>

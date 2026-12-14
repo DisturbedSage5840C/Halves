@@ -25,6 +25,7 @@ const SESSION: SessionRow = {
   recipient_name: null,
   status: 'open',
   kept: false,
+  created_at: '2026-12-01T10:00:00.000Z',
   expires_at: '2999-01-01T00:00:00.000Z',
 };
 

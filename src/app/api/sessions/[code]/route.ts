@@ -24,6 +24,7 @@ export async function GET(
         recipientName: session.recipient_name,
         status: session.status,
         kept: session.kept,
+        createdAt: session.created_at,
         expiresAt: session.expires_at,
         joined: seats.length,
         completed: seats.filter((seat) => seat.completed_at !== null).length,

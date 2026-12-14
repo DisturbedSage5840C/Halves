@@ -11,6 +11,7 @@ const metaSchema = z.object({
   audio: z.string().nullable(),
   status: z.string(),
   kept: z.boolean(),
+  createdAt: z.string(),
   expiresAt: z.string(),
   joined: z.number().int(),
   completed: z.number().int(),

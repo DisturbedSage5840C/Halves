@@ -15,6 +15,7 @@ export interface SessionRow {
   recipient_name: string | null;
   status: 'open' | 'complete' | 'expired';
   kept: boolean;
+  created_at: string;
   expires_at: string;
 }
 
@@ -37,7 +38,7 @@ export type SeatAuthResult =
   | { ok: false; response: Response };
 
 const SESSION_COLUMNS =
-  'id, code, mode, seats, deck, look, audio, song_title, recipient_name, status, kept, expires_at';
+  'id, code, mode, seats, deck, look, audio, song_title, recipient_name, status, kept, created_at, expires_at';
 const SEAT_COLUMNS = 'seat_index, token_hash, display_name, city, completed_at';
 
 function isLive(session: SessionRow): boolean {

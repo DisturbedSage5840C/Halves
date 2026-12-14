@@ -16,6 +16,7 @@ function meta(overrides: Partial<SessionMeta> = {}): SessionMeta {
     recipientName: null,
     status: 'open',
     kept: false,
+    createdAt: '2026-12-06T10:00:00Z',
     expiresAt: '2026-12-20T10:00:00Z',
     joined: 1,
     completed: 1,

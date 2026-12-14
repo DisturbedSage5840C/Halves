@@ -29,7 +29,7 @@ import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
 import { PoseReview } from './PoseReview';
 import { SendingScreen } from './SendingScreen';
-import { ShareScreen } from './ShareScreen';
+import { HostShare } from './HostShare';
 import { StripResult } from './StripResult';
 
 type Stage = 'shoot' | 'details' | 'sending' | 'share';
@@ -211,7 +211,7 @@ export function Booth({ guest }: BoothProps = {}) {
     return <StripResult code={seat.code} seatToken={seat.seatToken} />;
   }
   if (stage === 'share' && seat) {
-    return <ShareScreen code={seat.code} hostName={store.details.name} />;
+    return <HostShare seat={seat} hostName={store.details.name} />;
   }
 
   return (

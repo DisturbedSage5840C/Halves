@@ -54,7 +54,9 @@ export function PermalinkView({ code }: PermalinkViewProps) {
     case 'loading':
       return (
         <Page>
-          <p className="font-mono text-xs tracking-[0.2em]">LOADING</p>
+          <p role="status" className="font-mono text-xs tracking-[0.2em]">
+            LOADING
+          </p>
         </Page>
       );
     case 'strip':

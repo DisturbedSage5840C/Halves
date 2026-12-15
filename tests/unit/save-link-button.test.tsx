@@ -34,4 +34,30 @@ describe('SaveLinkButton', () => {
     const field = await screen.findByLabelText('Your private link');
     expect((field as HTMLInputElement).value).toBe(LINK);
   });
+
+  test('has its live region in place before anything is announced', () => {
+    render(<SaveLinkButton code="abcd1234" seatToken={TOKEN} />);
+
+    expect(screen.getByRole('status').textContent).toBe('');
+  });
+
+  test('moves focus to the link when it has to be copied by hand', async () => {
+    pressSave(async () => {
+      throw new DOMException('denied', 'NotAllowedError');
+    });
+
+    const field = await screen.findByLabelText('Your private link');
+    expect(document.activeElement).toBe(field);
+  });
+
+  test('announces the warning in the same live region when copying by hand', async () => {
+    pressSave(async () => {
+      throw new DOMException('denied', 'NotAllowedError');
+    });
+
+    await screen.findByLabelText('Your private link');
+    expect(screen.getByRole('status').textContent).toMatch(
+      /keep it to yourself/,
+    );
+  });
 });

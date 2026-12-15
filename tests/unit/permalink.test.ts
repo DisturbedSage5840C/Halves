@@ -104,6 +104,45 @@ describe('openPermalink', () => {
     });
   });
 
+  test('keeps the verified seat index when only the host lookup fails', async () => {
+    fetchReveal.mockResolvedValue(reveal(0, [0]));
+    fetchSessionMeta.mockRejectedValue(new TypeError('offline'));
+
+    expect(await openPermalink(CODE, 'linked')).toEqual({ kind: 'offline' });
+    expect(loadSeat(CODE)).toEqual({ seatToken: 'linked', seatIndex: 0 });
+  });
+
+  test('keeps a verified guest seat index when the host lookup is never needed', async () => {
+    fetchReveal.mockResolvedValue(reveal(1, [0, 1]));
+    fetchSessionMeta.mockRejectedValue(new TypeError('offline'));
+
+    expect(await openPermalink(CODE, 'linked')).toEqual({
+      kind: 'strip',
+      seatToken: 'linked',
+    });
+    expect(loadSeat(CODE)).toEqual({ seatToken: 'linked', seatIndex: 1 });
+  });
+
+  test('forgets a saved token the server rejects', async () => {
+    saveSeat(CODE, { seatToken: 'stale', seatIndex: 1 });
+    fetchReveal.mockRejectedValue(new RequestError('no', 401));
+
+    expect(await openPermalink(CODE, null)).toEqual({ kind: 'private' });
+    expect(loadSeat(CODE)).toBeNull();
+  });
+
+  test('replaces a rejected saved token with the one that works', async () => {
+    saveSeat(CODE, { seatToken: 'stale', seatIndex: 1 });
+    fetchReveal.mockImplementation(async (_code: string, token: string) => {
+      if (token === 'stale') throw new RequestError('no', 401);
+      return reveal(1, [0, 1]);
+    });
+
+    await openPermalink(CODE, 'linked');
+
+    expect(loadSeat(CODE)).toEqual({ seatToken: 'linked', seatIndex: 1 });
+  });
+
   test('still opens the strip when storage is unavailable', async () => {
     fetchReveal.mockResolvedValue(reveal(1, [0, 1]));
     const setItem = vi.spyOn(localStorage, 'setItem').mockImplementation(() => {

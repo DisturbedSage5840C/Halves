@@ -1,6 +1,11 @@
 import { RequestError } from './request-error';
 import { fetchReveal, fetchSessionMeta } from './reveal-client';
-import { loadSeat, saveSeat, type StoredSeat } from './seat-storage';
+import {
+  forgetSeat,
+  loadSeat,
+  saveSeat,
+  type StoredSeat,
+} from './seat-storage';
 
 export type Permalink =
   | { kind: 'strip'; seatToken: string }
@@ -28,6 +33,14 @@ function remember(code: string, seat: StoredSeat): void {
     saveSeat(code, seat);
   } catch {
     // Best effort: a full or blocked store must not hide a strip we can open.
+  }
+}
+
+function forget(code: string): void {
+  try {
+    forgetSeat(code);
+  } catch {
+    // Best effort: a blocked store only means the stale seat is tried again.
   }
 }
 
@@ -65,7 +78,11 @@ export async function openPermalink(
       return await openWith(code, seatToken);
     } catch (error) {
       const status = error instanceof RequestError ? error.status : null;
-      if (status === 401) continue;
+      if (status === 401) {
+        // The server no longer knows this seat, so stop retrying it on each visit.
+        if (seatToken === saved) forget(code);
+        continue;
+      }
       if (status === 404) return { kind: 'gone' };
       // The address bar no longer holds the token, so keep it for next time.
       const placeholder = { seatToken, seatIndex: UNKNOWN_SEAT_INDEX };

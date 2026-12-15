@@ -48,3 +48,66 @@ test('keeps the seat on this device after the fragment is gone', async ({
   ).toBeVisible();
   expect(authorizations).toContain(`Bearer ${TOKEN}`);
 });
+
+const NARROW_VIEWPORT = { width: 360, height: 740 };
+
+async function hasHorizontalScroll(page: Page): Promise<boolean> {
+  return page.evaluate(
+    (width) => document.documentElement.scrollWidth > width,
+    NARROW_VIEWPORT.width,
+  );
+}
+
+test.describe('at 360 px', () => {
+  test.use({ viewport: NARROW_VIEWPORT });
+
+  test('a stranger sees the private page without sideways scroll', async ({
+    page,
+  }) => {
+    await mockReveal(page, 401);
+    await page.goto(`/s/${CODE}`);
+
+    await expect(page.getByText('This strip is private.')).toBeVisible();
+    expect(await hasHorizontalScroll(page)).toBe(false);
+  });
+
+  test('an expired strip says so without sideways scroll', async ({ page }) => {
+    await mockReveal(page, 404);
+    await page.goto(`/s/${CODE}#k=${TOKEN}`);
+
+    await expect(
+      page.getByText('This strip has expired or does not exist.'),
+    ).toBeVisible();
+    expect(await hasHorizontalScroll(page)).toBe(false);
+  });
+
+  test('an unreachable server offers a retry without sideways scroll', async ({
+    page,
+  }) => {
+    await mockReveal(page, 500);
+    await page.goto(`/s/${CODE}#k=${TOKEN}`);
+
+    await expect(
+      page.getByText('We could not reach the server.'),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(await hasHorizontalScroll(page)).toBe(false);
+  });
+
+  test('retrying after an outage still uses the linked token', async ({
+    page,
+  }) => {
+    const authorizations = await mockReveal(page, 500);
+    await page.goto(`/s/${CODE}#k=${TOKEN}`);
+    await expect(page).toHaveURL(`/s/${CODE}`);
+    await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+    authorizations.length = 0;
+    await page.getByRole('button', { name: 'Try again' }).click();
+
+    await expect(
+      page.getByText('We could not reach the server.'),
+    ).toBeVisible();
+    expect(authorizations).toContain(`Bearer ${TOKEN}`);
+  });
+});

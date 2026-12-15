@@ -23,5 +23,11 @@ export function HostShare({ seat, hostName }: HostShareProps) {
   if (isComplete) {
     return <StripResult code={seat.code} seatToken={seat.seatToken} />;
   }
-  return <ShareScreen code={seat.code} hostName={hostName} />;
+  return (
+    <ShareScreen
+      code={seat.code}
+      seatToken={seat.seatToken}
+      hostName={hostName}
+    />
+  );
 }

@@ -63,6 +63,16 @@ describe('StripResult', () => {
     expect(screen.queryByText(/slot stays empty/)).toBeNull();
   });
 
+  test('offers to save the private link', async () => {
+    loadRevealStrip.mockResolvedValue(strip(0));
+
+    show();
+
+    expect(
+      await screen.findByRole('button', { name: 'Save my private link' }),
+    ).toBeTruthy();
+  });
+
   test('says when the other half is still missing', async () => {
     loadRevealStrip.mockResolvedValue(strip(1));
 

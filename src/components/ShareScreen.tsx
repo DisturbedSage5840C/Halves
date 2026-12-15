@@ -3,9 +3,11 @@
 import { useMemo, useState } from 'react';
 import { renderSVG } from 'uqr';
 import { inviteMessage, inviteUrl } from '@/lib/share';
+import { SaveLinkButton } from './SaveLinkButton';
 
 interface ShareScreenProps {
   code: string;
+  seatToken: string;
   hostName: string;
 }
 
@@ -16,7 +18,7 @@ function qrDataUrl(url: string): string {
   return `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url))}`;
 }
 
-export function ShareScreen({ code, hostName }: ShareScreenProps) {
+export function ShareScreen({ code, seatToken, hostName }: ShareScreenProps) {
   const [recipient, setRecipient] = useState('');
   const [copied, setCopied] = useState(false);
   const url = inviteUrl(window.location.origin, code);
@@ -86,6 +88,7 @@ export function ShareScreen({ code, hostName }: ShareScreenProps) {
         <p className="mt-3 text-center text-xs text-[var(--muted)]">
           Or let them scan this.
         </p>
+        <SaveLinkButton code={code} seatToken={seatToken} />
       </section>
     </main>
   );

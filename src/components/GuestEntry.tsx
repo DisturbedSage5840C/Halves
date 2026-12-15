@@ -8,11 +8,16 @@ import {
 } from '@/booth/guest-entry';
 import { loadDraft, moveDraft } from '@/booth/draft-storage';
 import { RequestError } from '@/booth/request-error';
-import { fetchSessionMeta, type SessionMeta } from '@/booth/reveal-client';
-import { loadSeat, saveSeat } from '@/booth/seat-storage';
+import {
+  fetchReveal,
+  fetchSessionMeta,
+  type SessionMeta,
+} from '@/booth/reveal-client';
+import { forgetSeat, loadSeat, saveSeat } from '@/booth/seat-storage';
 import { joinSession } from '@/booth/session-client';
 import type { SeatRef } from '@/booth/submit-seat';
 import { Booth, type GuestConfig } from './Booth';
+import { NoticePage, Page } from './NoticePage';
 
 interface GuestEntryProps {
   code: string;
@@ -29,26 +34,27 @@ const DEAD_ENDS: Record<'not-found' | 'expired' | 'full', string> = {
   full: 'Both halves of this strip are already taken.',
 };
 
-function Page({ children }: { children: React.ReactNode }) {
-  return (
-    <main className="min-h-screen bg-[var(--paper)] px-5 py-10 text-[var(--ink)]">
-      <section className="mx-auto max-w-md">{children}</section>
-    </main>
-  );
-}
-
-function DeadEnd({ message }: { message: string }) {
-  return (
-    <Page>
-      <h1 className="font-serif text-3xl">{message}</h1>
-      <Link
-        href="/b/new"
-        className="mt-8 inline-block min-h-11 rounded-full bg-[var(--curtain)] px-6 py-3 text-sm font-bold text-[var(--paper)]"
-      >
-        Start your own
-      </Link>
-    </Page>
-  );
+/** A saved seat only ends at "returning" when the server agrees its half is in. */
+async function resolveSavedSeat(
+  code: string,
+  seatToken: string,
+  hasDraft: boolean,
+  meta: SessionMeta,
+): Promise<Entry> {
+  try {
+    await fetchReveal(code, seatToken);
+    return 'returning';
+  } catch (error) {
+    const status = error instanceof RequestError ? error.status : null;
+    // Not finished: the booth picks this seat up again.
+    if (status === 403) return 'welcome';
+    if (status === 401) {
+      // The seat was given to someone else.
+      forgetSeat(code);
+      return hasDraft ? 'welcome' : decideGuestEntry(meta, null, new Date());
+    }
+    return hasDraft ? 'welcome' : 'returning';
+  }
 }
 
 function guestConfig(
@@ -97,13 +103,15 @@ export function GuestEntry({ code }: GuestEntryProps) {
     async function load() {
       try {
         const meta = await fetchSessionMeta(code);
-        const unfinished = (await loadDraft(code)) !== null;
+        const hasDraft = (await loadDraft(code)) !== null;
         if (cancelled) return;
         const stored = loadSeat(code);
         const decided = decideGuestEntry(meta, stored, new Date());
-        // A saved seat with an unfinished draft resumes instead of ending here.
         const entry =
-          decided === 'returning' && unfinished ? 'welcome' : decided;
+          decided === 'returning' && stored
+            ? await resolveSavedSeat(code, stored.seatToken, hasDraft, meta)
+            : decided;
+        if (cancelled) return;
         setState({ kind: 'ready', entry, meta });
       } catch (error) {
         if (cancelled) return;
@@ -140,22 +148,17 @@ export function GuestEntry({ code }: GuestEntryProps) {
 
   const { entry, meta } = state;
   if (entry === 'not-found' || entry === 'expired' || entry === 'full') {
-    return <DeadEnd message={DEAD_ENDS[entry]} />;
+    return <NoticePage message={DEAD_ENDS[entry]} />;
   }
   if (entry === 'returning') {
     return (
-      <Page>
-        <h1 className="font-serif text-3xl">You already took your half.</h1>
-        <Link
-          href={`/s/${code}`}
-          className="mt-8 inline-block min-h-11 rounded-full bg-[var(--curtain)] px-6 py-3 text-sm font-bold text-[var(--paper)]"
-        >
-          See your strip
-        </Link>
-      </Page>
+      <NoticePage
+        message="You already took your half."
+        action={{ href: `/s/${code}`, label: 'See your strip' }}
+      />
     );
   }
-  if (meta === null) return <DeadEnd message={DEAD_ENDS['not-found']} />;
+  if (meta === null) return <NoticePage message={DEAD_ENDS['not-found']} />;
 
   const stored = loadSeat(code);
   const active = seat ?? (stored ? { code, ...stored } : null);

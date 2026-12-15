@@ -9,6 +9,7 @@ import {
   stripFilename,
 } from '@/strip/exports';
 import { layoutStrip } from '@/strip/layout';
+import { SaveLinkButton } from './SaveLinkButton';
 
 interface StripResultProps {
   code: string;
@@ -109,6 +110,7 @@ export function StripResult({ code, seatToken }: StripResultProps) {
           >
             Download PNG
           </button>
+          <SaveLinkButton code={code} seatToken={seatToken} />
         </>
       )}
     </main>

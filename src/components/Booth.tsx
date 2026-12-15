@@ -27,6 +27,7 @@ import { POSE_COUNT, useBoothStore } from '@/booth/store';
 import { submitSeat, type SeatRef } from '@/booth/submit-seat';
 import { NEW_DRAFT_KEY, useDraft } from '@/booth/use-draft';
 import { Countdown } from './Countdown';
+import { Curtain } from './Curtain';
 import { DetailsForm } from './DetailsForm';
 import { InAppBlocked } from './InAppBlocked';
 import { PoseCard } from './PoseCard';
@@ -255,11 +256,12 @@ export function Booth({ guest }: BoothProps = {}) {
                 autoPlay
               />
             ) : (
-              <div className="grid h-full place-items-center p-8 text-center text-sm text-[var(--muted)]">
+              <div className="relative z-20 grid h-full place-items-center p-8 text-center text-sm font-bold text-[var(--paper)]">
                 Your camera stays on this device until you choose to send your
                 half.
               </div>
             )}
+            <Curtain open={cameraOn} />
             <Countdown count={count} />
             {flash && <div className="absolute inset-0 bg-white" />}
           </div>

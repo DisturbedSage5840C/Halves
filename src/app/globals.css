@@ -23,3 +23,40 @@ body {
   font-family: Arial, Helvetica, sans-serif;
   overflow-x: hidden;
 }
+
+/* Curtain: two velvet panels that part to reveal the viewfinder. */
+.curtain-panel {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  background: repeating-linear-gradient(
+    90deg,
+    #a82722 0 14px,
+    var(--curtain) 14px 28px
+  );
+  box-shadow: inset 0 -24px 32px rgb(0 0 0 / 0.25);
+  transition: transform 900ms cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+.curtain-panel-left {
+  left: 0;
+}
+
+.curtain-panel-right {
+  right: 0;
+}
+
+.curtain[data-state='open'] .curtain-panel-left {
+  transform: translateX(-100%);
+}
+
+.curtain[data-state='open'] .curtain-panel-right {
+  transform: translateX(100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .curtain-panel {
+    transition: none;
+  }
+}

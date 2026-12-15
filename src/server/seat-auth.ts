@@ -42,9 +42,9 @@ const SESSION_COLUMNS =
 const SEAT_COLUMNS = 'seat_index, token_hash, display_name, city, completed_at';
 
 function isLive(session: SessionRow): boolean {
-  return (
-    session.status !== 'expired' && Date.parse(session.expires_at) > Date.now()
-  );
+  if (session.status === 'expired') return false;
+  // A kept session no longer follows its original expiry date.
+  return session.kept || Date.parse(session.expires_at) > Date.now();
 }
 
 /** Loads a live (not expired) session by its share code, or null. */

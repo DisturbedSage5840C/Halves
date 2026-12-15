@@ -3,6 +3,14 @@ import { authenticateBearer } from '@/server/seat-auth';
 import { getSupabaseAdmin } from '@/server/supabase';
 
 const HOST_SEAT_INDEX = 0;
+const KEPT_YEARS = 100;
+
+/** A far-future expiry, so cleanup and expiry checks never reach a kept session. */
+function keptExpiry(now: Date): string {
+  const expiry = new Date(now);
+  expiry.setUTCFullYear(expiry.getUTCFullYear() + KEPT_YEARS);
+  return expiry.toISOString();
+}
 
 /** Host-only: exempts the session from the 14-day auto-delete. */
 export async function POST(
@@ -20,7 +28,7 @@ export async function POST(
 
     const { error } = await getSupabaseAdmin()
       .from('sessions')
-      .update({ kept: true })
+      .update({ kept: true, expires_at: keptExpiry(new Date()) })
       .eq('id', session.id);
     if (error) throw error;
     return Response.json({ kept: true });

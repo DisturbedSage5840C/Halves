@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cameraFailure, startCamera, stopCamera } from '@/booth/camera';
+import {
+  cameraFailure,
+  isMirroredByDefault,
+  oppositeFacing,
+  startCamera,
+  stopCamera,
+} from '@/booth/camera';
 
 describe('camera helpers', () => {
   it('requests a user-facing camera without audio', async () => {
@@ -17,6 +23,32 @@ describe('camera helpers', () => {
         video: expect.objectContaining({ facingMode: 'user' }),
       }),
     );
+  });
+
+  it('requests the back camera when asked', async () => {
+    const getUserMedia = vi.fn().mockResolvedValue({} as MediaStream);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      value: { getUserMedia },
+      configurable: true,
+    });
+
+    await startCamera('environment');
+
+    expect(getUserMedia).toHaveBeenCalledWith(
+      expect.objectContaining({
+        video: expect.objectContaining({ facingMode: 'environment' }),
+      }),
+    );
+  });
+
+  it('flips between the front and back camera', () => {
+    expect(oppositeFacing('user')).toBe('environment');
+    expect(oppositeFacing('environment')).toBe('user');
+  });
+
+  it('mirrors only the front camera by default', () => {
+    expect(isMirroredByDefault('user')).toBe(true);
+    expect(isMirroredByDefault('environment')).toBe(false);
   });
 
   it('classifies permission and hardware failures', () => {

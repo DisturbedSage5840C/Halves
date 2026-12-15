@@ -11,15 +11,18 @@ import {
 import {
   startCamera,
   stopCamera,
+  isMirroredByDefault,
+  oppositeFacing,
+  type CameraFacing,
   type CameraFailure,
   cameraFailure,
 } from '@/booth/camera';
 import { captureFrame } from '@/booth/capture';
 import { hapticTick } from '@/booth/haptics';
-import { isInAppBrowser } from '@/booth/inapp-browser';
+import { useInAppBrowser } from '@/booth/use-in-app-browser';
 import type { LookId } from '@/booth/looks';
 import { runCountdown } from '@/booth/shoot';
-import { playBeatLoop, playShutter } from '@/booth/sound';
+import { playBeatLoop, playShutter, unlockAudio } from '@/booth/sound';
 import { POSE_COUNT, useBoothStore } from '@/booth/store';
 import { submitSeat, type SeatRef } from '@/booth/submit-seat';
 import { NEW_DRAFT_KEY, useDraft } from '@/booth/use-draft';
@@ -80,6 +83,7 @@ export function Booth({ guest }: BoothProps = {}) {
   const countdown = useRef<AbortController | null>(null);
   const [cameraError, setCameraError] = useState<CameraFailure | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
+  const [facing, setFacing] = useState<CameraFacing>('user');
   const [pose, setPose] = useState(0);
   const [count, setCount] = useState<number | null>(null);
   const [flash, setFlash] = useState(false);
@@ -104,8 +108,7 @@ export function Booth({ guest }: BoothProps = {}) {
     },
   });
   const prompts = decks[deck];
-  const blocked =
-    typeof navigator !== 'undefined' && isInAppBrowser(navigator.userAgent);
+  const blocked = useInAppBrowser();
   const isLastPose = pose === POSE_COUNT - 1;
   const currentFrame = store.frames[pose];
 
@@ -126,10 +129,19 @@ export function Booth({ guest }: BoothProps = {}) {
       video.current.srcObject = stream.current;
   }, [cameraOn]);
 
-  async function enableCamera() {
+  async function enableCamera(nextFacing: CameraFacing = facing) {
+    // The first tap is the only moment iOS lets audio start.
+    unlockAudio();
     try {
       setCameraError(null);
-      stream.current = await startCamera();
+      const next = await startCamera(nextFacing);
+      stopCamera(stream.current);
+      stream.current = next;
+      if (video.current) video.current.srcObject = next;
+      setFacing(nextFacing);
+      if (store.mirrored !== isMirroredByDefault(nextFacing)) {
+        store.toggleMirror();
+      }
       setCameraOn(true);
     } catch (error) {
       setCameraError(cameraFailure(error));
@@ -139,6 +151,7 @@ export function Booth({ guest }: BoothProps = {}) {
   async function takePose() {
     const element = video.current;
     if (!element || count !== null) return;
+    unlockAudio();
     const controller = new AbortController();
     countdown.current = controller;
     const stopBeat = bpm === null ? null : playBeatLoop(bpm);
@@ -307,10 +320,19 @@ export function Booth({ guest }: BoothProps = {}) {
           </div>
           <button
             className="mt-4 w-full rounded-full bg-[var(--curtain)] px-5 py-4 text-sm font-bold"
-            onClick={cameraOn ? takePose : enableCamera}
+            onClick={cameraOn ? takePose : () => enableCamera()}
           >
             {cameraOn ? `Take pose ${pose + 1}` : 'Turn on camera'}
           </button>
+          {cameraOn && (
+            <button
+              className="mt-3 w-full rounded-full border border-[var(--paper)] px-4 py-3 text-sm"
+              disabled={count !== null}
+              onClick={() => enableCamera(oppositeFacing(facing))}
+            >
+              {facing === 'user' ? 'Use back camera' : 'Use front camera'}
+            </button>
+          )}
         </div>
         {reviewing && currentFrame && (
           <div className="mt-7">

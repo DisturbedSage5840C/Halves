@@ -7,6 +7,17 @@ export const cameraConstraints = {
   audio: false,
 } satisfies MediaStreamConstraints;
 
+export type CameraFacing = 'user' | 'environment';
+
+export function oppositeFacing(facing: CameraFacing): CameraFacing {
+  return facing === 'user' ? 'environment' : 'user';
+}
+
+/** A selfie preview reads as a mirror; the back camera shows the world as it is. */
+export function isMirroredByDefault(facing: CameraFacing): boolean {
+  return facing === 'user';
+}
+
 export type CameraFailure = 'denied' | 'unavailable' | 'unknown';
 
 export function cameraFailure(error: unknown): CameraFailure {
@@ -20,7 +31,7 @@ export function cameraFailure(error: unknown): CameraFailure {
 }
 
 export async function startCamera(
-  facingMode: 'user' | 'environment' = 'user',
+  facingMode: CameraFacing = 'user',
 ): Promise<MediaStream> {
   return navigator.mediaDevices.getUserMedia({
     ...cameraConstraints,

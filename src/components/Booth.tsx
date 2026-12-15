@@ -178,6 +178,13 @@ export function Booth({ guest }: BoothProps = {}) {
     setReviewing(true);
   }
 
+  /** Photos live only on this device until sent; this wipes them and starts over. */
+  function deleteLocalCopy() {
+    setReviewing(false);
+    setPose(0);
+    store.reset();
+  }
+
   function keepPose() {
     setReviewing(false);
     if (!isLastPose) {
@@ -324,6 +331,15 @@ export function Booth({ guest }: BoothProps = {}) {
           >
             {cameraOn ? `Take pose ${pose + 1}` : 'Turn on camera'}
           </button>
+          {store.frames.some((frame) => frame !== null) && (
+            <button
+              className="mt-3 w-full px-4 py-2 text-xs text-[var(--muted)] underline"
+              disabled={count !== null}
+              onClick={deleteLocalCopy}
+            >
+              Delete my photos from this device
+            </button>
+          )}
           {cameraOn && (
             <button
               className="mt-3 w-full rounded-full border border-[var(--paper)] px-4 py-3 text-sm"

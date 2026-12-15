@@ -49,8 +49,12 @@ export function useDraft({ draftKey, onRestored }: UseDraftOptions) {
 
   useEffect(() => {
     if (!ready) return;
-    saveDraft(draftKey, { frames, details }).catch(() => {
-      // Saving is best effort; losing it only means no restore after a reload.
+    // With no photo left there is nothing worth keeping, details included.
+    const write = frames.some((frame) => frame !== null)
+      ? saveDraft(draftKey, { frames, details })
+      : clearDraft(draftKey);
+    write.catch(() => {
+      // Storage is best effort; losing it only means no restore after a reload.
     });
   }, [ready, draftKey, frames, details]);
 
